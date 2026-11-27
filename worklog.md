@@ -77,3 +77,26 @@ Stage Summary:
 - Animated border system live in preview, verified on desktop + mobile, no layout breakage
 - STILL NOT PUSHED - awaiting user approval of animated version in preview panel
 - After approval: production build (inline session-pooler DATABASE_URL) then git push; .env already untracked
+
+---
+Task ID: cloudflare-migration-prep
+Agent: Super Z (main)
+Task: User wants to move qasadan.vercel.app from Vercel to Cloudflare hosting (WiFi/ISP can't reach vercel.app). Decisions via AskUserQuestion: no CF account yet, GitHub-connect deploys, free workers.dev URL, keep Vercel live (zero-downtime dual host), free plan.
+
+Work Log:
+- Audited app: NO vercel-specific code, NO next/image, NO sharp usage, NO middleware except src/proxy.ts (Next 16 proxy, admin cookie gate), env deps = DATABASE_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, PAYMENTS_MASTER_KEY, WAAFIPAY_*, MEDIA_BUCKET. fs usage only in storage.ts local-disk fallback + /api/media (Supabase Storage in prod → unused on Workers).
+- Researched: OpenNext supports all Next 16 minors (vinext is beta, not for existing apps). Chose @opennextjs/cloudflare 1.20.19 + wrangler 4.169.
+- Prisma on Workers: v6.19.2 + engineType="client" (client engine, GA since 6.16) + @prisma/adapter-pg 6.19.3. Live Supabase smoke test passed (counts: 2 projects, 4 articles, 6 services).
+- wrangler.jsonc: name=qasadan, R2 bucket qasadan-next-inc-cache (NEXT_INC_CACHE_R2_BUCKET), DOQueueHandler + DOShardedTagCache (new_sqlite_classes migration v1), nodejs_compat + global_fetch_strictly_public, compat date 2025-11-01, observability on. No cachePurge (needs a zone = custom domain; workers.dev has none).
+- open-next.config.ts: r2IncrementalCache + withRegionalCache(short-lived) + doQueue + doShardedTagCache(baseShardSize 12) + enableCacheInterception. Full stack needed: site uses revalidate=60 on all public pages + revalidatePath on CMS saves.
+- KEY BUG FOUND & FIXED: first workerd run — all DB-backed pages 500 "worker code hung" (cross-request promise). Root cause: PrismaPg pool created at module scope lived across requests; prisma/orm#28012 pattern. Fix in src/lib/db.ts: Workers detection via globalThis.WebSocketPair; per-request client via AsyncLocalStorage + ctx.waitUntil(client.$disconnect()) through getCloudflareContext(); Node/Vercel keeps classic singleton behind same export. Proxy-based db export — no changes needed at any call site.
+- Bundle size: 2.98 MiB gzip (free plan limit 3 MiB — PASSES but tight, 21 KiB headroom). Worker = Next runtime 2.17MB gz + prisma wasm 0.71MB gz. If future growth exceeds: Workers Paid $5/mo → 10 MiB.
+- Local workerd QA (scripts/cf-local-qa.sh): 16/16 PASS. All public pages, /admin 307 redirect, /admin/login, admin auth API (401/invalid-creds), contact validation 400, pay token 405/400, webhook anti-enumeration {ok:true} — ALL identical to live Vercel behavior. Dynamic slugs (2 news + 2 portfolio) 200 with content matching live. sitemap 13 locs. Homepage title parity. Static assets served. ZERO runtime errors in wrangler log.
+- Vercel path verified: next build + standalone smoke (/,/about,/services 200, bad slug 404) — dual-host safe.
+- Committed 5303750 on deploy/cloudflare (12 files): wrangler.jsonc, open-next.config.ts, db.ts, site.ts (env-driven NEXT_PUBLIC_SITE_URL), receipt.ts (env-driven footer), next.config.ts (OPENNEXT_BUILD conditional), package.json (+build:vercel/preview:cf/deploy:cf/cf-typegen scripts), package-lock.json (bun.lock removed), public/_headers, prisma/schema.prisma, .gitignore, .env.example.
+- PUSH BLOCKED: no GitHub credentials in sandbox (user's PATs were revoked/never persisted). Awaiting fresh PAT from user to run: git push origin deploy/cloudflare:main
+
+Stage Summary:
+- Code 100% ready + verified on BOTH runtimes (workerd 16/16, standalone OK)
+- Blocked on user: (1) fresh GitHub PAT to push, (2) create CF account, (3) click-through guide written (download/CLOUDFLARE-SETUP-GUIDE.md) — connect repo, set 5 env vars, create R2 bucket + DOs, first build
+- After deploy: user tests qasadan.<subdomain>.workers.dev on their WiFi
