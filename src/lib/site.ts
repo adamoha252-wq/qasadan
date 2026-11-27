@@ -4,8 +4,9 @@ export const siteConfig = {
   tagline: "Web Development Agency",
   description:
     "QASADAN is a full-service web development agency crafting high-performance websites, web applications, and digital products for organizations across East Africa and beyond.",
-  // Canonical URL — update when the custom domain is connected (see DEPLOYMENT.md §7)
-  url: "https://qasadan.vercel.app",
+  // Canonical URL — set NEXT_PUBLIC_SITE_URL per host (Cloudflare: qasadan.<account>.workers.dev,
+  // Vercel: qasadan.vercel.app); update when the custom domain is connected (see DEPLOYMENT.md §7)
+  url: process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || "https://qasadan.vercel.app",
   email: "info@qasadan.com",
   phone: "+252 612 307 888",
   phoneHref: "+252612307888",

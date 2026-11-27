@@ -3,7 +3,11 @@
 // Supabase/PostgreSQL in production (see docs in worklog Phase 2).
 
 generator client {
-  provider = "prisma-client-js"
+  provider  = "prisma-client-js"
+  // Client engine (no Rust engine binary): required on Cloudflare Workers,
+  // works identically on Vercel/Node, and keeps the Worker bundle well
+  // under the 3 MiB free-plan size limit.
+  engineType = "client"
 }
 
 datasource db {

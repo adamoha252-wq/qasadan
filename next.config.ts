@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
 
+// OpenNext (Cloudflare) build? The adapter needs Next's default server output
+// (`next build` without `output: "standalone"`); Vercel/Node keeps standalone.
+const isCloudflareBuild = process.env.OPENNEXT_BUILD === "1";
+
 const nextConfig: NextConfig = {
-  output: "standalone",
+  ...(isCloudflareBuild ? {} : { output: "standalone" as const }),
   // Allow the sandbox preview panel (space-z.ai) to request dev assets cross-origin
   allowedDevOrigins: ["*.space-z.ai"],
   typescript: {

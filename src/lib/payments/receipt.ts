@@ -276,7 +276,10 @@ export async function renderReceiptPdf(receipt: PaymentReceiptView): Promise<Uin
     font,
     color: SLATE_500,
   });
-  const footer2 = san("qasadan.vercel.app  ·  info@qasadan.com");
+  const siteHost = (process.env.NEXT_PUBLIC_SITE_URL || "https://qasadan.vercel.app")
+    .replace(/^https?:\/\//, "")
+    .replace(/\/+$/, "");
+  const footer2 = san(`${siteHost}  ·  info@qasadan.com`);
   page.drawText(footer2, {
     x: w / 2 - font.widthOfTextAtSize(footer2, 8.5) / 2,
     y: footerY - 13,

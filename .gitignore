@@ -15,3 +15,7 @@ upload/
 tool-results/
 storage/
 worklog.md
+# OpenNext (Cloudflare) build output + generated types
+.open-next/
+cloudflare-env.d.ts
+.dev.vars
